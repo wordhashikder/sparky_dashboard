@@ -81,7 +81,7 @@ export function LockedEnquiry({ lead }: { lead: Lead }) {
             </p>
             <TickList items={unlocks} className="mt-6" />
           </div>
-          <PlanOffers upgrade={upgrade} maxFeatures={4} />
+          <PlanOffers upgrade={upgrade} />
         </div>
       </UpgradePanel>
       <Reasons />

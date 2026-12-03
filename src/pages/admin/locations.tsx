@@ -703,7 +703,6 @@ function LocationForm({
             onChange={setIntro}
             rows={12}
             maxLength={20000}
-            headings={1}
             invalid={!!errors.intro}
             describedBy={errors.intro ? `${id}-intro-error` : undefined}
           />
@@ -746,7 +745,6 @@ function LocationForm({
             onChange={setExtraBody}
             rows={8}
             maxLength={20000}
-            headings={1}
             invalid={!!errors.extra_body}
             describedBy={
               errors.extra_body ? `${id}-extra-body-error` : undefined

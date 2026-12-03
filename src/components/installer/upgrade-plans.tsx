@@ -80,16 +80,15 @@ export function TickList({
 function PlanOfferCard({
   plan,
   upgrade,
-  maxFeatures,
   sparkle,
 }: {
   plan: PlanOption;
   upgrade: Upgrade;
-  maxFeatures: number;
   sparkle: boolean;
 }) {
   const { checkout } = upgrade;
-  const features = plan.features.slice(0, maxFeatures);
+  // Every line saved in Plans & pricing is shown, in the order the team wrote it.
+  const features = plan.features;
   return (
     <div
       className={cn(
@@ -169,12 +168,10 @@ function Sparkle() {
  */
 export function PlanOffers({
   upgrade,
-  maxFeatures,
   sparkle = false,
   className,
 }: {
   upgrade: Upgrade;
-  maxFeatures: number;
   sparkle?: boolean;
   className?: string;
 }) {
@@ -216,7 +213,6 @@ export function PlanOffers({
           key={plan.key}
           plan={plan}
           upgrade={upgrade}
-          maxFeatures={maxFeatures}
           sparkle={sparkle && index === plans.length - 1 && !plan.is_popular}
         />
       ))}

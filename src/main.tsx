@@ -11,6 +11,7 @@ import { RouterProvider } from "react-router";
 import { ToastProvider } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
+import { reloadOnce } from "@/lib/stale-build";
 import { router } from "./router";
 
 const queryClient = new QueryClient({
@@ -27,6 +28,12 @@ const queryClient = new QueryClient({
         ) && count < 2,
     },
   },
+});
+
+// A screen file that is gone because the Dashboard was updated while this tab
+// was open: load the new version once instead of showing an error.
+window.addEventListener("vite:preloadError", (event) => {
+  if (reloadOnce()) event.preventDefault();
 });
 
 const root = document.getElementById("root");

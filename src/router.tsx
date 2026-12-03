@@ -9,6 +9,7 @@ import {
   useParams,
 } from "react-router";
 import { AppShell, Centered } from "@/components/layout/app-shell";
+import { RouteError } from "@/components/layout/route-error";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageLoader } from "@/components/ui/states";
@@ -194,94 +195,136 @@ function page(path: string, element: ReactNode): RouteObject {
 }
 
 export const router = createBrowserRouter([
-  { path: "/login", element: <LoginPage /> },
-  { path: "/accept-invite", element: <AcceptInvitePage /> },
-  { path: "/sso", element: <SsoPage /> },
   {
-    element: <RequireAuth />,
+    // Anything the inner boundary does not catch (sign-in pages, the layout itself).
+    errorElement: <RouteError standalone />,
     children: [
-      { path: "/admin/*", element: <LegacyAdmin /> },
-      { path: "/admin", element: <LegacyAdmin /> },
+      { path: "/login", element: <LoginPage /> },
+      { path: "/accept-invite", element: <AcceptInvitePage /> },
+      { path: "/sso", element: <SsoPage /> },
       {
-        element: <AppShell />,
+        element: <RequireAuth />,
         children: [
-          page(
-            "/",
-            <ByRole
-              installer={InstallerHome}
-              team={Overview}
-              module="overview"
-            />,
-          ),
-          page(
-            "/leads",
-            <ByRole
-              installer={InstallerHome}
-              team={AdminLeads}
-              module="leads"
-            />,
-          ),
-          // Where the "View Enquiry & Respond" button in the installer's email lands.
-          page("/leads/:leadId", <ByRole installer={InstallerEnquiry} />),
-          page(
-            "/messages",
-            <ByRole
-              installer={InstallerMessages}
-              team={AdminMessages}
-              module="messages"
-            />,
-          ),
-          page(
-            "/messages/:conversationId",
-            <ByRole
-              installer={InstallerMessages}
-              team={AdminMessages}
-              module="messages"
-            />,
-          ),
-          page(
-            "/settings",
-            <ByRole installer={InstallerProfile} team={SettingsHub} />,
-          ),
-          // Old installer address for the profile.
-          page("/profile", <Navigate to="/settings" replace />),
-          page("/installers", <ByRole team={Installers} module="installers" />),
-          page("/locations", <ByRole team={Locations} module="locations" />),
-          page("/content", <ByRole team={ContentList} module="content" />),
-          page("/content/pages", <ByRole team={PagesList} module="content" />),
-          page(
-            "/content/pages/:pageId",
-            <ByRole team={PageEditor} module="content" />,
-          ),
-          page(
-            "/content/accreditations",
-            <ByRole team={AccreditationSchemes} module="content" />,
-          ),
-          page(
-            "/content/:key",
-            <ByRole team={ContentEditor} module="content" />,
-          ),
-          page("/blog", <ByRole team={BlogList} module="blog" />),
-          page("/blog/new", <ByRole team={BlogEditor} module="blog" />),
-          page("/blog/:postId", <ByRole team={BlogEditor} module="blog" />),
-          page("/reviews", <ByRole team={Reviews} module="reviews" />),
-          page("/customers", <ByRole team={Customers} module="leads" />),
-          page("/inbox", <ByRole team={Inbox} module="inbox" />),
-          page("/team", <ByRole team={Team} module="team" />),
-          page("/plans", <ByRole team={Plans} module="billing" />),
-          page("/payments", <ByRole team={Payments} module="billing" />),
-          // Installers: their plan and payments; Stripe sends them back to the last two.
-          page("/billing", <ByRole installer={InstallerBilling} />),
-          page("/billing/success", <ByRole installer={BillingSuccess} />),
-          page("/billing/cancelled", <ByRole installer={BillingCancelled} />),
-          page(
-            "/settings/platform",
-            <ByRole team={PlatformSettings} module="settings" />,
-          ),
-          page("/settings/account", <ByRole team={Account} />),
+          { path: "/admin/*", element: <LegacyAdmin /> },
+          { path: "/admin", element: <LegacyAdmin /> },
+          {
+            element: <AppShell />,
+            // A screen that fails to load or crashes shows a message inside the layout.
+            children: [
+              {
+                errorElement: <RouteError />,
+                children: [
+                  page(
+                    "/",
+                    <ByRole
+                      installer={InstallerHome}
+                      team={Overview}
+                      module="overview"
+                    />,
+                  ),
+                  page(
+                    "/leads",
+                    <ByRole
+                      installer={InstallerHome}
+                      team={AdminLeads}
+                      module="leads"
+                    />,
+                  ),
+                  // Where the "View Enquiry & Respond" button in the installer's email lands.
+                  page(
+                    "/leads/:leadId",
+                    <ByRole installer={InstallerEnquiry} />,
+                  ),
+                  page(
+                    "/messages",
+                    <ByRole
+                      installer={InstallerMessages}
+                      team={AdminMessages}
+                      module="messages"
+                    />,
+                  ),
+                  page(
+                    "/messages/:conversationId",
+                    <ByRole
+                      installer={InstallerMessages}
+                      team={AdminMessages}
+                      module="messages"
+                    />,
+                  ),
+                  page(
+                    "/settings",
+                    <ByRole installer={InstallerProfile} team={SettingsHub} />,
+                  ),
+                  // Old installer address for the profile.
+                  page("/profile", <Navigate to="/settings" replace />),
+                  page(
+                    "/installers",
+                    <ByRole team={Installers} module="installers" />,
+                  ),
+                  page(
+                    "/locations",
+                    <ByRole team={Locations} module="locations" />,
+                  ),
+                  page(
+                    "/content",
+                    <ByRole team={ContentList} module="content" />,
+                  ),
+                  page(
+                    "/content/pages",
+                    <ByRole team={PagesList} module="content" />,
+                  ),
+                  page(
+                    "/content/pages/:pageId",
+                    <ByRole team={PageEditor} module="content" />,
+                  ),
+                  page(
+                    "/content/accreditations",
+                    <ByRole team={AccreditationSchemes} module="content" />,
+                  ),
+                  page(
+                    "/content/:key",
+                    <ByRole team={ContentEditor} module="content" />,
+                  ),
+                  page("/blog", <ByRole team={BlogList} module="blog" />),
+                  page("/blog/new", <ByRole team={BlogEditor} module="blog" />),
+                  page(
+                    "/blog/:postId",
+                    <ByRole team={BlogEditor} module="blog" />,
+                  ),
+                  page("/reviews", <ByRole team={Reviews} module="reviews" />),
+                  page(
+                    "/customers",
+                    <ByRole team={Customers} module="leads" />,
+                  ),
+                  page("/inbox", <ByRole team={Inbox} module="inbox" />),
+                  page("/team", <ByRole team={Team} module="team" />),
+                  page("/plans", <ByRole team={Plans} module="billing" />),
+                  page(
+                    "/payments",
+                    <ByRole team={Payments} module="billing" />,
+                  ),
+                  // Installers: their plan and payments; Stripe sends them back to the last two.
+                  page("/billing", <ByRole installer={InstallerBilling} />),
+                  page(
+                    "/billing/success",
+                    <ByRole installer={BillingSuccess} />,
+                  ),
+                  page(
+                    "/billing/cancelled",
+                    <ByRole installer={BillingCancelled} />,
+                  ),
+                  page(
+                    "/settings/platform",
+                    <ByRole team={PlatformSettings} module="settings" />,
+                  ),
+                  page("/settings/account", <ByRole team={Account} />),
+                ],
+              },
+            ],
+          },
         ],
       },
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
-  { path: "*", element: <NotFoundPage /> },
 ]);

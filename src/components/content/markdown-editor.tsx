@@ -51,8 +51,6 @@ type Props = {
   onChange: (value: string) => void;
   rows?: number;
   maxLength?: number;
-  /** `2`: separate Heading and Sub-heading buttons. `1`: the page shows one heading style. */
-  headings?: 1 | 2;
   /** Show the Insert image button (only where the website shows pictures in the text). */
   images?: boolean;
   /** Pages of this site offered in the "Link to a page…" list. */
@@ -116,7 +114,6 @@ export function MarkdownEditor({
   onChange,
   rows = 12,
   maxLength,
-  headings = 2,
   images = false,
   linkTargets,
   preview = "text",
@@ -277,21 +274,19 @@ export function MarkdownEditor({
         </ToolButton>
         <Divider />
         <ToolButton
-          label={headings === 2 ? "Heading (H2)" : "Heading"}
+          label="Heading (H2)"
           onClick={() => apply(toggleHeading(value, current(), 2, "Heading"))}
         >
           <Heading2 aria-hidden className="size-4" />
         </ToolButton>
-        {headings === 2 ? (
-          <ToolButton
-            label="Sub-heading (H3)"
-            onClick={() =>
-              apply(toggleHeading(value, current(), 3, "Sub-heading"))
-            }
-          >
-            <Heading3 aria-hidden className="size-4" />
-          </ToolButton>
-        ) : null}
+        <ToolButton
+          label="Sub-heading (H3)"
+          onClick={() =>
+            apply(toggleHeading(value, current(), 3, "Sub-heading"))
+          }
+        >
+          <Heading3 aria-hidden className="size-4" />
+        </ToolButton>
         <Divider />
         <ToolButton
           label="Bulleted list"

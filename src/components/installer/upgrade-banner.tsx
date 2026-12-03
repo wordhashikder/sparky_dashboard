@@ -46,7 +46,7 @@ export function UpgradeBanner() {
             <PitchArrow className="absolute top-[36%] -right-5 h-14 w-24" />
           )}
         </div>
-        <PlanOffers upgrade={upgrade} maxFeatures={3} sparkle />
+        <PlanOffers upgrade={upgrade} sparkle />
       </div>
     </UpgradePanel>
   );
