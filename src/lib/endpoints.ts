@@ -104,6 +104,15 @@ export const authApi = {
     http.post<Message>("/auth/accept-invite", { token, password, full_name }),
 };
 
+/** An installer's profile page on the website. */
+export const publicProfileApi = {
+  /** A short-lived token to see a profile that is waiting for approval (owner or team). */
+  previewLink: (slug: string) =>
+    http.post<{ token: string; expires_in: number }>(
+      `/installers/${encodeURIComponent(slug)}/preview-link`,
+    ),
+};
+
 export const installerApi = {
   summary: () => http.get<InstallerSummary>("/installers/me/summary"),
   profile: () => http.get<InstallerProfile>("/installers/me"),

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useSearchParams } from "react-router";
+import { PublicProfileLink } from "@/components/installer/public-profile-link";
 import {
   AddInstallerDrawer,
   DetailsForm,
@@ -33,7 +34,6 @@ import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
-import { siteLinks } from "@/lib/config";
 import { adminApi, type InstallerFilters } from "@/lib/endpoints";
 import { formatDate } from "@/lib/format";
 import {
@@ -426,15 +426,14 @@ function InstallerDrawer({
             ]}
           />
           <div className="flex flex-wrap gap-2">
-            <a
-              href={siteLinks.installer(installer.slug)}
-              target="_blank"
-              rel="noopener noreferrer"
+            <PublicProfileLink
+              slug={installer.slug}
+              status={installer.status}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 text-[13px] font-semibold text-ink hover:border-ink/30"
             >
               Public profile
               <ExternalLink aria-hidden className="size-3.5" />
-            </a>
+            </PublicProfileLink>
             <Badge tone={statusTone[installer.status]}>
               {installerStatusLabels[installer.status]}
             </Badge>

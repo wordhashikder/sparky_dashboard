@@ -31,6 +31,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router";
+import { PublicProfileLink } from "@/components/installer/public-profile-link";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { Popover } from "@/components/ui/popover";
 import { can, displayName, greeting, staffRoleLabels } from "@/lib/access";
@@ -643,16 +644,15 @@ function UserMenu({ user }: { user: Me }) {
             </MenuLink>
             {user.installer ? (
               <li>
-                <a
-                  href={siteLinks.installer(user.installer.slug)}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={close}
-                  className="flex items-center gap-3 px-4 py-2.5 text-ink hover:bg-canvas"
+                <PublicProfileLink
+                  slug={user.installer.slug}
+                  status={user.installer.status}
+                  onOpen={close}
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-ink hover:bg-canvas"
                 >
                   <Globe aria-hidden className="size-4" />
                   View my public profile
-                </a>
+                </PublicProfileLink>
               </li>
             ) : (
               <li>

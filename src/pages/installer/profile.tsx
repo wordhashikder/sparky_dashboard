@@ -3,6 +3,7 @@ import { ExternalLink, ImagePlus, Trash2, Upload } from "lucide-react";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ChangePasswordCard } from "@/components/account/change-password";
+import { PublicProfileLink } from "@/components/installer/public-profile-link";
 import { UpgradeCard } from "@/components/installer/upgrade-card";
 import { Badge, statusTone } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { ErrorState, PageLoader } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
-import { MAX_COVERAGE_MILES, siteLinks } from "@/lib/config";
+import { MAX_COVERAGE_MILES } from "@/lib/config";
 import { installerApi } from "@/lib/endpoints";
 import { formatDate } from "@/lib/format";
 import {
@@ -47,15 +48,14 @@ export default function ProfilePage() {
         title="Profile settings"
         description="What homeowners see on your public profile, your membership and your sign-in."
         actions={
-          <a
-            href={siteLinks.installer(profile.slug)}
-            target="_blank"
-            rel="noopener noreferrer"
+          <PublicProfileLink
+            slug={profile.slug}
+            status={profile.status}
             className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-semibold text-ink hover:border-ink/30"
           >
             View public profile
             <ExternalLink aria-hidden className="size-4" />
-          </a>
+          </PublicProfileLink>
         }
       />
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
