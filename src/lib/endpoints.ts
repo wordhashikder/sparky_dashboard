@@ -121,13 +121,13 @@ export const installerApi = {
   uploadLogo: (file: File) => {
     const form = new FormData();
     form.append("file", file);
-    return http.post<InstallerProfile>("/installers/me/logo", form);
+    return http.upload<InstallerProfile>("/installers/me/logo", form);
   },
   uploadPhoto: (file: File, alt: string) => {
     const form = new FormData();
     form.append("file", file);
     if (alt) form.append("alt", alt);
-    return http.post<Photo>("/installers/me/photos", form);
+    return http.upload<Photo>("/installers/me/photos", form);
   },
   deletePhoto: (id: string) => http.delete(`/installers/me/photos/${id}`),
   leads: (page: number) =>
@@ -337,8 +337,10 @@ export const adminApi = {
   quote: (id: string) => http.get<AdminQuote>(`/admin/quotes/${id}`),
   quoteMatches: (id: string) =>
     http.get<AdminQuoteMatch[]>(`/admin/quotes/${id}/matches`),
-  quoteCandidates: (id: string) =>
-    http.get<QuoteCandidate[]>(`/admin/quotes/${id}/candidates`),
+  quoteCandidates: (id: string, search = "") =>
+    http.get<QuoteCandidate[]>(`/admin/quotes/${id}/candidates`, {
+      search: search.trim() || undefined,
+    }),
   assignQuote: (id: string, installerIds: string[]) =>
     http.post<AdminQuoteMatch[]>(`/admin/quotes/${id}/assign`, {
       installer_ids: installerIds,

@@ -4,6 +4,7 @@ import { useParams } from "react-router";
 import { LockedEnquiry } from "@/components/installer/locked-enquiry";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Notice } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState, ErrorState, PageLoader } from "@/components/ui/states";
 import { ApiError } from "@/lib/api";
@@ -14,7 +15,8 @@ import { LeadCard, useLeadQuote } from "./leads";
  * One enquiry: where the "View Enquiry & Respond" button in the email lands.
  *
  * - Paid installers see the whole enquiry and can respond straight away.
- * - Free installers see the headline and are asked to upgrade first.
+ * - Free installers see the headline and are asked to upgrade first, unless the team sent
+ *   them this one free of charge.
  * - An enquiry that already has its maximum number of responders says so.
  */
 export default function EnquiryPage() {
@@ -63,6 +65,12 @@ export default function EnquiryPage() {
         <LockedEnquiry lead={lead} />
       ) : (
         <div className="max-w-2xl">
+          {lead.complimentary ? (
+            <Notice tone="info" className="mb-4">
+              The PickASparky team sent you this enquiry free of charge. You can
+              view it and reply without upgrading your membership.
+            </Notice>
+          ) : null}
           <LeadCard
             lead={lead}
             opening={quote.opening(lead.id)}

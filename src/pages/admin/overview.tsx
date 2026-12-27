@@ -243,7 +243,7 @@ function OverviewBody({
                 <tr>
                   <Th>Homeowner</Th>
                   <Th>Job</Th>
-                  <Th>Quotes</Th>
+                  <Th>Responses</Th>
                   <Th>Status</Th>
                 </tr>
               </thead>
@@ -277,9 +277,9 @@ function OverviewBody({
                     </Td>
                     <Td>
                       <ProgressBar
-                        value={lead.quotes_sent}
-                        max={Math.max(lead.installers_matched, 1)}
-                        label={`${lead.installers_matched} matched`}
+                        value={lead.installers_responded}
+                        max={Math.max(lead.max_installers, 1)}
+                        label="responded"
                       />
                     </Td>
                     <Td>

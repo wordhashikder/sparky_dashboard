@@ -365,6 +365,9 @@ export function LeadCard({
             <Badge tone={statusTone[lead.status]}>
               {leadStatusLabels[lead.status]}
             </Badge>
+            {lead.complimentary ? (
+              <Badge tone="mint">Free of charge</Badge>
+            ) : null}
             {quoted ? (
               <Badge tone={statusTone[quoted]}>
                 Your quote: {offerStatusLabels[quoted].toLowerCase()}

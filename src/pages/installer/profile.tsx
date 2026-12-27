@@ -16,6 +16,7 @@ import { ApiError } from "@/lib/api";
 import { MAX_COVERAGE_MILES } from "@/lib/config";
 import { installerApi } from "@/lib/endpoints";
 import { formatDate } from "@/lib/format";
+import { checkImage, IMAGE_ACCEPT } from "@/lib/image-upload";
 import {
   installerStatusLabels,
   serviceLabels,
@@ -452,13 +453,21 @@ function MediaCard({ profile }: { profile: InstallerProfile }) {
   const toast = useToast();
   const logoInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
+  // The reason the last upload could not go ahead. It stays on screen until the next
+  // attempt, so a refusal is never missed (a toast alone can disappear unread).
+  const [problem, setProblem] = useState<string | null>(null);
   const onError = (error: unknown) =>
-    toast.error(error instanceof ApiError ? error.message : "Upload failed.");
+    setProblem(
+      error instanceof ApiError
+        ? error.message
+        : "The upload didn't go through. Check your connection and try again.",
+    );
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
 
   const logo = useMutation({
     mutationFn: installerApi.uploadLogo,
+    onMutate: () => setProblem(null),
     onSuccess: (updated) => {
       queryClient.setQueryData(PROFILE_KEY, updated);
       toast.success("Logo updated.");
@@ -468,6 +477,7 @@ function MediaCard({ profile }: { profile: InstallerProfile }) {
   const photo = useMutation({
     mutationFn: (file: File) =>
       installerApi.uploadPhoto(file, `${profile.business_name} installation`),
+    onMutate: () => setProblem(null),
     onSuccess: () => {
       void refresh();
       toast.success("Photo added.");
@@ -483,7 +493,36 @@ function MediaCard({ profile }: { profile: InstallerProfile }) {
     onError,
   });
 
-  const accept = "image/jpeg,image/png,image/webp";
+  const used = profile.photos.length;
+  const limit = profile.max_gallery_photos;
+
+  /** Check the picked file first, so a refusal always says why. */
+  function pick(file: File | undefined, send: (file: File) => void) {
+    if (!file) return;
+    const reason = checkImage(file);
+    if (reason) {
+      setProblem(reason);
+      return;
+    }
+    setProblem(null);
+    send(file);
+  }
+
+  function addPhoto() {
+    if (limit === 0) {
+      setProblem(
+        `Gallery photos aren't included in the ${profile.plan_name} plan. See Plan & billing for the plans that include them.`,
+      );
+    } else if (used >= limit) {
+      setProblem(
+        `You've used all ${limit} gallery photos in the ${profile.plan_name} plan. Remove a photo to add another, or see Plan & billing for a larger gallery.`,
+      );
+    } else {
+      photoInput.current?.click();
+    }
+  }
+
+  const accept = IMAGE_ACCEPT;
   return (
     <Card>
       <CardHeader
@@ -491,6 +530,7 @@ function MediaCard({ profile }: { profile: InstallerProfile }) {
         description="JPEG, PNG or WebP, up to 5 MB each."
       />
       <CardBody className="space-y-6">
+        {problem ? <Notice tone="error">{problem}</Notice> : null}
         <div className="flex items-center gap-4">
           <div className="flex size-20 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface">
             {profile.logo_url ? (
@@ -511,8 +551,7 @@ function MediaCard({ profile }: { profile: InstallerProfile }) {
             tabIndex={-1}
             aria-hidden
             onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) logo.mutate(file);
+              pick(event.target.files?.[0], (file) => logo.mutate(file));
               event.target.value = "";
             }}
           />
@@ -528,7 +567,14 @@ function MediaCard({ profile }: { profile: InstallerProfile }) {
 
         <div>
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-[13px] font-semibold">Gallery</h3>
+            <h3 className="text-[13px] font-semibold">
+              Gallery
+              {limit > 0 ? (
+                <span className="ml-2 font-normal text-subtle">
+                  {used} of {limit} photos used
+                </span>
+              ) : null}
+            </h3>
             <input
               ref={photoInput}
               type="file"
@@ -537,8 +583,7 @@ function MediaCard({ profile }: { profile: InstallerProfile }) {
               tabIndex={-1}
               aria-hidden
               onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) photo.mutate(file);
+                pick(event.target.files?.[0], (file) => photo.mutate(file));
                 event.target.value = "";
               }}
             />
@@ -546,8 +591,7 @@ function MediaCard({ profile }: { profile: InstallerProfile }) {
               size="sm"
               variant="outline"
               loading={photo.isPending}
-              disabled={profile.photos.length >= profile.max_gallery_photos}
-              onClick={() => photoInput.current?.click()}
+              onClick={addPhoto}
               icon={<ImagePlus aria-hidden className="size-4" />}
             >
               Add photo

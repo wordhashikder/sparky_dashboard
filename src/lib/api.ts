@@ -49,10 +49,14 @@ type RequestOptions = {
   /** Skip the automatic refresh-and-retry (used by the session endpoints). */
   noRetry?: boolean;
   signal?: AbortSignal;
+  /** How long to wait before giving up (default 20 s; uploads wait longer). */
+  timeoutMs?: number;
 };
 
 const AJAX = { "X-Requested-With": "XMLHttpRequest" };
 const TIMEOUT_MS = 20_000;
+/** A photo can take a while to send over a slow connection. */
+const UPLOAD_TIMEOUT_MS = 90_000;
 
 function buildUrl(path: string, query?: Query) {
   const url = new URL(`${config.apiUrl}${path}`);
@@ -65,7 +69,13 @@ function buildUrl(path: string, query?: Query) {
 }
 
 async function send(path: string, options: RequestOptions): Promise<Response> {
-  const { method = "GET", body, query, signal } = options;
+  const {
+    method = "GET",
+    body,
+    query,
+    signal,
+    timeoutMs = TIMEOUT_MS,
+  } = options;
   const isForm = body instanceof FormData;
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -85,17 +95,37 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
             ? (body as FormData)
             : JSON.stringify(body),
       credentials: "include",
-      signal: signal ?? AbortSignal.timeout(TIMEOUT_MS),
+      signal: signal ?? AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError")
       throw error;
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      throw new ApiError(
+        0,
+        "timeout",
+        "The request took too long. Check your connection and try again.",
+      );
+    }
     throw new ApiError(
       0,
       "network_error",
       "We couldn't reach the server. Check your connection and try again.",
     );
   }
+}
+
+/** For a refusal that has no message of its own, e.g. one from a proxy in front of the API. */
+function fallbackMessage(status: number) {
+  if (status === 413) {
+    return "That file is too large for the server. Images must be 5 MB or smaller.";
+  }
+  if (status === 429)
+    return "Too many requests. Please wait a moment and try again.";
+  if (status === 502 || status === 503 || status === 504) {
+    return "The service is temporarily unavailable. Please try again in a moment.";
+  }
+  return "Something went wrong. Please try again.";
 }
 
 async function parse<T>(response: Response): Promise<T> {
@@ -109,7 +139,7 @@ async function parse<T>(response: Response): Promise<T> {
     throw new ApiError(
       response.status,
       error?.code ?? "unknown_error",
-      error?.message ?? "Something went wrong. Please try again.",
+      error?.message ?? fallbackMessage(response.status),
       error?.fields,
     );
   }
@@ -156,6 +186,9 @@ export async function request<T>(
 }
 
 export const http = {
+  /** POST a file; waits longer than a normal request. */
+  upload: <T>(path: string, body: FormData) =>
+    request<T>(path, { method: "POST", body, timeoutMs: UPLOAD_TIMEOUT_MS }),
   get: <T>(path: string, query?: Query, signal?: AbortSignal) =>
     request<T>(path, { query, signal }),
   post: <T>(path: string, body?: unknown) =>

@@ -197,6 +197,8 @@ export interface Lead {
   status: LeadStatus;
   created_at: string;
   access: LeadAccess;
+  /** The team sent this request free of charge: it opens without a paid plan. */
+  complimentary?: boolean;
   progress?: LeadProgress | null;
   quote: {
     reference: string;
@@ -321,6 +323,8 @@ export interface RecentLead {
   created_at: string;
   installers_matched: number;
   quotes_sent: number;
+  /** Installers who have answered: each holds one of the request's places. */
+  installers_responded: number;
   max_installers: number;
   stage: LeadStage;
 }
@@ -474,7 +478,9 @@ export interface AdminQuote {
   stage: LeadStage;
   installers_matched: number;
   quotes_sent: number;
-  /** The most installers a request goes to (Settings). */
+  /** Installers who have answered: each holds one of the request's places. */
+  installers_responded: number;
+  /** How many installers may respond to one request (Settings): the 5 in "2 of 5". */
   max_installers: number;
 }
 
@@ -500,7 +506,16 @@ export interface QuoteCandidate {
   distance_miles: number | null;
   covers_address: boolean;
   already_matched: boolean;
+  /** False for a listing nobody has claimed yet: it gets a link to claim it. */
+  claimed: boolean;
+  /** The request is, or sending it now would make it, free of charge for them. */
+  free_access: boolean;
+  /** Already sent, but locked for them because their plan does not include leads. */
+  locked: boolean;
 }
+
+/** How an installer came to have a request. Null on requests from before it was recorded. */
+export type LeadSource = "area" | "customer" | "team";
 
 export interface AdminQuoteMatch {
   id: string;
@@ -509,6 +524,10 @@ export interface AdminQuoteMatch {
   installer_name: string;
   status: LeadStatus;
   created_at: string;
+  source: LeadSource | null;
+  /** The team sent it free of charge to a Free plan or an unclaimed listing. */
+  free_access: boolean;
+  claimed: boolean;
 }
 
 export interface AdminEnquiry extends Enquiry {

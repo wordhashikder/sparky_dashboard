@@ -46,12 +46,20 @@ import type {
   AdminEnquiry,
   AdminQuote,
   AdminQuoteMatch,
+  LeadSource,
   LeadStage,
   LeadStatus,
+  QuoteCandidate,
   QuoteStatus,
 } from "@/lib/types";
 import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
+
+const leadSourceLabels: Record<LeadSource, string> = {
+  area: "Matched by area",
+  customer: "Chosen by the customer",
+  team: "Added by the team",
+};
 
 type Tab = "quotes" | "enquiries";
 type Chip = "all" | "held" | LeadStage | "archived";
@@ -316,7 +324,7 @@ function QuoteRequests() {
               <tr>
                 <Th>Homeowner</Th>
                 <Th>Job</Th>
-                <Th>Quotes received</Th>
+                <Th>Responses</Th>
                 <Th>Stage</Th>
                 <Th>Received</Th>
                 <Th className="w-px">
@@ -349,9 +357,9 @@ function QuoteRequests() {
                   <Td>
                     {quote.status === "matched" ? (
                       <ProgressBar
-                        value={quote.quotes_sent}
-                        max={quote.installers_matched}
-                        label="installers"
+                        value={quote.installers_responded}
+                        max={quote.max_installers}
+                        label="responded"
                       />
                     ) : (
                       <Badge tone={statusTone[quote.status]}>
@@ -479,9 +487,9 @@ function QuoteDrawer({
             </Badge>
             {data.status === "matched" ? (
               <ProgressBar
-                value={data.quotes_sent}
-                max={data.installers_matched}
-                label="installers have quoted"
+                value={data.installers_responded}
+                max={data.max_installers}
+                label="installers have responded"
                 className="min-w-60"
               />
             ) : (
@@ -628,6 +636,19 @@ function SentTo({
                   <ExternalLink aria-hidden className="size-3.5 shrink-0" />
                 </a>
                 <div className="flex shrink-0 items-center gap-2">
+                  {match.source ? (
+                    <span
+                      className="hidden text-xs text-subtle sm:inline"
+                      title="How this installer got the request"
+                    >
+                      {leadSourceLabels[match.source]}
+                    </span>
+                  ) : null}
+                  {match.free_access ? (
+                    <Badge tone="blue">
+                      {match.claimed ? "Free of charge" : "Not claimed yet"}
+                    </Badge>
+                  ) : null}
                   <Badge tone={statusTone[match.status]}>
                     {leadStatusLabels[match.status]}
                   </Badge>
@@ -668,11 +689,24 @@ function SentTo({
 function AssignInstallers({ quote }: { quote: AdminQuote }) {
   const toast = useToast();
   const queryClient = useQueryClient();
+  const user = useUser();
   const [chosen, setChosen] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const term = useDebounced(search.trim(), 300);
   const candidates = useQuery({
-    queryKey: ["admin", "quote-candidates", quote.id],
-    queryFn: () => adminApi.quoteCandidates(quote.id),
+    queryKey: ["admin", "quote-candidates", quote.id, term],
+    queryFn: () => adminApi.quoteCandidates(quote.id, term),
+    placeholderData: keepPreviousData,
+  });
+  // Installers still waiting for approval cannot be sent a request: say how many there
+  // are, so a short list is never a mystery.
+  const canReview = can(user, "installers");
+  const waiting = useQuery({
+    queryKey: ["admin", "installers", "pending-count"],
+    queryFn: () => adminApi.installers(1, { status: "pending" }),
+    enabled: canReview,
+    staleTime: 60_000,
   });
   const assign = useMutation({
     mutationFn: () => adminApi.assignQuote(quote.id, chosen),
@@ -699,10 +733,20 @@ function AssignInstallers({ quote }: { quote: AdminQuote }) {
         : [...current, id],
     );
 
+  const all = candidates.data ?? [];
+  const members = all.filter((candidate) => candidate.claimed);
+  const unclaimed = all.filter((candidate) => !candidate.claimed);
+  const freeChosen = all.filter(
+    (candidate) =>
+      chosen.includes(candidate.id) &&
+      (!candidate.claimed || candidate.free_access),
+  ).length;
+  const pending = waiting.data?.total ?? 0;
+
   return (
     <section className="rounded-xl border border-line">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <h3 className="text-[13px] font-semibold text-ink">
             {quote.status === "matched"
               ? "Send to more installers"
@@ -712,8 +756,9 @@ function AssignInstallers({ quote }: { quote: AdminQuote }) {
             {quote.status === "pending_location"
               ? "The postcode lookup is unavailable, so installers are listed A to Z without distances: check the postcode in the request. "
               : "Installers who cover the address come first. "}
-            They get the usual new-lead email. Free installers can be sent it
-            too: they upgrade before they can respond.
+            They get a new-lead email. Free installers and listings that haven't
+            claimed their profile can be sent it too, free of charge: they open
+            and answer it without upgrading.
           </p>
         </div>
         <Button
@@ -727,6 +772,24 @@ function AssignInstallers({ quote }: { quote: AdminQuote }) {
           {chosen.length === 1 ? "" : "s"}
         </Button>
       </header>
+      <div className="border-b border-line px-4 py-3">
+        <Input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search by business name, town, postcode or email"
+          aria-label="Search installers and listings"
+        />
+        {freeChosen > 0 ? (
+          <p className="mt-2 text-xs text-subtle">
+            {freeChosen} of the {chosen.length} chosen will receive this request
+            free of charge. A business that hasn't claimed its profile gets a
+            link to claim it and accept the Terms &amp; Privacy Policy first.
+            The customer agreed to share their request with installers when they
+            sent it.
+          </p>
+        ) : null}
+      </div>
       {error ? (
         <Notice tone="error" className="m-3">
           {error}
@@ -736,70 +799,144 @@ function AssignInstallers({ quote }: { quote: AdminQuote }) {
         <PageLoader />
       ) : candidates.isError ? (
         <ErrorState error={candidates.error} />
-      ) : candidates.data.length === 0 ? (
+      ) : all.length === 0 ? (
         <p className="px-4 py-6 text-center text-sm">
-          No approved installers with an account yet.
+          {term
+            ? `No approved installer or listing matches "${term}".`
+            : "No approved installers or listings with an email address yet."}
         </p>
       ) : (
-        <ul className="max-h-[360px] divide-y divide-line overflow-y-auto">
-          {candidates.data.map((candidate) => (
-            <li key={candidate.id}>
-              <label
-                className={cn(
-                  "flex items-center gap-3 px-4 py-3",
-                  candidate.already_matched
-                    ? "cursor-default opacity-60"
-                    : "cursor-pointer hover:bg-surface",
-                )}
-              >
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  disabled={candidate.already_matched}
-                  checked={
-                    candidate.already_matched || chosen.includes(candidate.id)
-                  }
-                  onChange={() => toggle(candidate.id)}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
-                    {candidate.business_name}
-                    {candidate.already_matched ? (
-                      <Badge tone="green">
-                        <CheckCircle2 aria-hidden className="size-3" /> Has it
-                      </Badge>
-                    ) : null}
-                    {candidate.covers_address ? (
-                      <Badge tone="mint">Covers the address</Badge>
-                    ) : null}
-                  </span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-subtle">
-                    <span className="flex items-center gap-1">
-                      <MapPin aria-hidden className="size-3" />
-                      {candidate.town}
-                      {candidate.distance_miles !== null
-                        ? ` · ${candidate.distance_miles} mi`
-                        : ""}
-                    </span>
-                    <span>{candidate.plan_name}</span>
-                    {candidate.rating_avg !== null ? (
-                      <span className="flex items-center gap-1">
-                        <Star
-                          aria-hidden
-                          className="size-3 fill-star text-star"
-                        />
-                        {candidate.rating_avg.toFixed(1)} (
-                        {candidate.review_count})
-                      </span>
-                    ) : null}
-                  </span>
-                </span>
-              </label>
-            </li>
+        <ul className="max-h-[420px] divide-y divide-line overflow-y-auto">
+          {members.length > 0 ? (
+            <CandidateGroup
+              title="On PickASparky"
+              note="Approved installers with an account."
+              show={unclaimed.length > 0}
+            />
+          ) : null}
+          {members.map((candidate) => (
+            <CandidateRow
+              key={candidate.id}
+              candidate={candidate}
+              checked={chosen.includes(candidate.id)}
+              onToggle={toggle}
+            />
+          ))}
+          {unclaimed.length > 0 ? (
+            <CandidateGroup
+              title="Listings not claimed yet"
+              note="Each gets a link to claim its profile, then opens this request free of charge."
+              show
+            />
+          ) : null}
+          {unclaimed.map((candidate) => (
+            <CandidateRow
+              key={candidate.id}
+              candidate={candidate}
+              checked={chosen.includes(candidate.id)}
+              onToggle={toggle}
+            />
           ))}
         </ul>
       )}
+      {canReview && pending > 0 ? (
+        <p className="border-t border-line px-4 py-3 text-xs text-subtle">
+          {pending} installer{pending === 1 ? " is" : "s are"} waiting for
+          approval and can't be sent requests yet.{" "}
+          <Link
+            to="/installers?status=pending"
+            className="font-semibold text-primary hover:text-primary-dark"
+          >
+            Review {pending === 1 ? "it" : "them"}
+          </Link>
+        </p>
+      ) : null}
     </section>
+  );
+}
+
+function CandidateGroup({
+  title,
+  note,
+  show,
+}: {
+  title: string;
+  note: string;
+  show: boolean;
+}) {
+  if (!show) return null;
+  return (
+    <li className="bg-surface px-4 py-2">
+      <p className="text-xs font-semibold text-ink">{title}</p>
+      <p className="text-xs text-subtle">{note}</p>
+    </li>
+  );
+}
+
+function CandidateRow({
+  candidate,
+  checked,
+  onToggle,
+}: {
+  candidate: QuoteCandidate;
+  checked: boolean;
+  onToggle: (id: string) => void;
+}) {
+  return (
+    <li>
+      <label
+        className={cn(
+          "flex items-center gap-3 px-4 py-3",
+          candidate.already_matched
+            ? "cursor-default opacity-60"
+            : "cursor-pointer hover:bg-surface",
+        )}
+      >
+        <input
+          type="checkbox"
+          className="size-4 accent-primary"
+          disabled={candidate.already_matched}
+          checked={candidate.already_matched || checked}
+          onChange={() => onToggle(candidate.id)}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
+            {candidate.business_name}
+            {candidate.already_matched ? (
+              <Badge tone="green">
+                <CheckCircle2 aria-hidden className="size-3" /> Has it
+              </Badge>
+            ) : null}
+            {candidate.covers_address ? (
+              <Badge tone="mint">Covers the address</Badge>
+            ) : null}
+            {!candidate.claimed ? (
+              <Badge tone="amber">Not claimed yet</Badge>
+            ) : candidate.locked ? (
+              <Badge tone="neutral">Locked: Free plan</Badge>
+            ) : candidate.free_access ? (
+              <Badge tone="blue">Free of charge</Badge>
+            ) : null}
+          </span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-subtle">
+            <span className="flex items-center gap-1">
+              <MapPin aria-hidden className="size-3" />
+              {candidate.town}
+              {candidate.distance_miles !== null
+                ? ` · ${candidate.distance_miles} mi`
+                : ""}
+            </span>
+            <span>{candidate.plan_name}</span>
+            {candidate.rating_avg !== null ? (
+              <span className="flex items-center gap-1">
+                <Star aria-hidden className="size-3 fill-star text-star" />
+                {candidate.rating_avg.toFixed(1)} ({candidate.review_count})
+              </span>
+            ) : null}
+          </span>
+        </span>
+      </label>
+    </li>
   );
 }
 
